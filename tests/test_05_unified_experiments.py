@@ -214,7 +214,7 @@ def check_run(ns, model, subset, split, seed, out_dir):
               "by_n_readers", "size_buckets"]:
         assert k in S["test"]["all"], k
     assert [b["bucket"] for b in S["test"]["all"]["size_buckets"]][-5:] == ["50-80", "80-120", "120-200", "200-400", ">400"]
-    assert len(S["val"]["threshold_search"]) == 21 and 0.30 <= S["val"]["best_threshold"] <= 0.80
+    assert len(S["val"]["threshold_search"]) == 31 and 0.20 <= S["val"]["best_threshold"] <= 0.95
     assert "NOT VALID" in S["test"]["oracle_NOT_VALID"]["label"]
     assert len({r["step"] for r in S["test"]["inference_ladder"]}) == 6
     assert S["efficiency"]["flops"] > 0 and S["efficiency"]["latency_ms_mean"] > 0
