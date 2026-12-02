@@ -37,13 +37,35 @@ def _ellipsoid(shape, c, r):
     return ((zz - c[0]) / r[0]) ** 2 + ((yy - c[1]) / r[1]) ** 2 + ((xx - c[2]) / r[2]) ** 2 <= 1
 
 
-def _write_mhd(path, arr_canon, spacing, flip_x=False, dtype=np.int16):
+ORIGIN = (-100.0, -120.0, -200.0)
+
+
+def rot_z(deg):
+    c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return (c, -s_, 0.0, s_, c, 0.0, 0.0, 0.0, 1.0)
+
+
+def _direction(flip_x=False, oblique_deg=0.0):
+    if flip_x: return (-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+    return rot_z(oblique_deg) if oblique_deg else (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+
+
+def _write_mhd(path, arr_canon, spacing, flip_x=False, dtype=np.int16, oblique_deg=0.0, origin=ORIGIN):
+    """Write the canonical voxel array; with flip_x the stored x order is reversed and the direction says so."""
     import SimpleITK as sitk
-    a = np.flip(arr_canon, axis=2) if flip_x else arr_canon            # stored order for a flipped direction
+    a = np.flip(arr_canon, axis=2) if flip_x else arr_canon
     im = sitk.GetImageFromArray(np.ascontiguousarray(a.astype(dtype)))
-    im.SetSpacing(tuple(float(s) for s in spacing)); im.SetOrigin((-100.0, -120.0, -200.0))
-    im.SetDirection((-1, 0, 0, 0, 1, 0, 0, 0, 1) if flip_x else (1, 0, 0, 0, 1, 0, 0, 0, 1))
+    im.SetSpacing(tuple(float(s) for s in spacing)); im.SetOrigin(tuple(float(o) for o in origin))
+    im.SetDirection(_direction(flip_x, oblique_deg))
     sitk.WriteImage(im, str(path), False)
+
+
+def _world(zyx_canon, shape, spacing, flip_x=False, oblique_deg=0.0):
+    """Canonical voxel index -> world (x, y, z) through the image geometry (origin + D @ (spacing * stored index))."""
+    z, y, x = zyx_canon
+    if flip_x: x = shape[2] - 1 - x
+    D = np.array(_direction(flip_x, oblique_deg)).reshape(3, 3)
+    return tuple(np.array(ORIGIN) + D @ (np.array(spacing) * np.array([x, y, z])))
 
 
 def make_mock_lndb(root, seed=0, scramble=False, with_gt=True):
@@ -58,6 +80,7 @@ def make_mock_lndb(root, seed=0, scramble=False, with_gt=True):
         sp = (float(rng.choice([0.62, 0.7, 0.78])), 0.0, float(rng.choice([1.0, 1.25])))
         sp = (sp[0], sp[0], sp[2])                                     # (x, y, z) spacing, isotropic in-plane
         flip = lnd == 3
+        obl = 3.0 if lnd == 6 else 0.0                                 # oblique direction matrix (3 degrees)
         ct = np.full((Z, Y, X), -1024, np.int16)
         body = _ellipsoid((Z, Y, X), (Z / 2, Y / 2, X / 2), (100, 44, 44))
         ct[body] = (-850 + rng.normal(0, 40, body.sum())).astype(np.int16)
@@ -83,10 +106,10 @@ def make_mock_lndb(root, seed=0, scramble=False, with_gt=True):
                 vol_mm3 = 4 * math.pi * 1.5 ** 3 / 3 if kind == "small" else float(m.sum() * sp[0] * sp[1] * sp[2])
                 chars.append({"LNDbID": float(lnd), "RadID": float(rr), "FindingID": float(fid), "malignancy": float(rng.integers(1, 6)),
                               "sphericity": 3.0})
-                zc, yc, xc = np.argwhere(m).mean(0)
-                per_rad.append({"LNDbID": lnd, "RadID": rr, "FindingID": fid, "x": xc * sp[0] - 100, "y": yc * sp[1] - 120,
-                                "z": zc * sp[2] - 200, "Nodule": 1, "Volume": vol_mm3, "Text": 4})
-                rad_f.append((rr, fid, vol_mm3, (xc * sp[0] - 100, yc * sp[1] - 120, zc * sp[2] - 200)))
+                wx, wy, wz = _world(np.argwhere(m).mean(0), (Z, Y, X), sp, flip, obl)
+                per_rad.append({"LNDbID": lnd, "RadID": rr, "FindingID": fid, "x": wx, "y": wy, "z": wz,
+                                "Nodule": 1, "Volume": vol_mm3, "Text": 4})
+                rad_f.append((rr, fid, vol_mm3, (wx, wy, wz)))
                 ct[m] = np.clip(ct[m] + 880, -1024, 3071)
             nods.append((kind, rad_f))
         # one non-nodule finding by radiologist 1 (no mask)
@@ -105,9 +128,11 @@ def make_mock_lndb(root, seed=0, scramble=False, with_gt=True):
                          "Malignancy": float(rng.integers(1, 6)) if isnod else np.nan, "Where": "RadAnnotation"})
         if scramble:                                                   # different LNDb content, same file layout
             ct = np.flip(ct, axis=1).copy(); masks = {r: np.flip(m, axis=1).copy() for r, m in masks.items()}
-        _write_mhd(raw / "ct" / f"LNDb-{lnd:04d}.mhd", ct, sp, flip)
+        _write_mhd(raw / "ct" / f"LNDb-{lnd:04d}.mhd", ct, sp, flip, oblique_deg=obl)
         for r, m in masks.items():
-            _write_mhd(raw / "masks" / f"LNDb-{lnd:04d}_rad{r}.mhd", m, sp, flip, dtype=np.uint8)
+            # scan 7: radiologist 1's mask is on a different grid (origin shifted 5 mm) -> whole scan must be rejected
+            org = (ORIGIN[0] + 5.0, ORIGIN[1], ORIGIN[2]) if (lnd == 7 and r == 1) else ORIGIN
+            _write_mhd(raw / "masks" / f"LNDb-{lnd:04d}_rad{r}.mhd", m, sp, flip, dtype=np.uint8, oblique_deg=obl, origin=org)
         acq.append({"LNDbID": lnd, "SliceThickness": sp[2], "PixelSpacing": f"['{sp[0]}', '{sp[1]}']"})
         cts.append({"LNDbID": lnd, "RadN": n_rads})
         truth[lnd] = {"ct": ct, "masks": masks, "spacing": sp}
@@ -254,9 +279,44 @@ def unit_checks():
     with tempfile.TemporaryDirectory() as d:
         canon = rng.integers(-1000, 400, (6, 20, 24)).astype(np.int16)
         _write_mhd(Path(d) / "a.mhd", canon, (0.7, 0.7, 1.0), flip_x=True)
-        v, sp = n07["read_volume"](str(Path(d) / "a.mhd"))
-        assert np.array_equal(v, np.transpose(canon, (1, 2, 0))) and sp == (0.7, 0.7, 1.0)
+        v, sp, geo, _ = n07["read_volume"](str(Path(d) / "a.mhd"))
+        assert np.array_equal(v, np.transpose(canon, (1, 2, 0))) and sp == (0.7, 0.7, 1.0) and geo["flipped_axes"] == [0]
+    oblique_unit(n07)
     print("unit OK: 07 crops == 01 process_scan crops (2-of-3, union, border padding); CROP_CFG == 01 CONFIG; orientation")
+
+
+def oblique_unit(n07):
+    """Same voxel arrays written with an identity and a 3-degree oblique direction matrix -> identical crops/rows;
+    a mask on a different grid -> the whole scan is rejected."""
+    import tempfile
+    rng = np.random.default_rng(5); Z, Y, X = 14, 80, 80; sp = (0.7, 0.7, 1.25)
+    ct = (rng.normal(-800, 60, (Z, Y, X))).astype(np.int16); m1 = _ellipsoid((Z, Y, X), (7, 40, 38), (3, 8, 7))
+    m2 = _ellipsoid((Z, Y, X), (7, 41, 39), (3, 7, 8)); ct[m1 | m2] = 40
+    per_rad = pd.DataFrame([{"LNDbID": 9, "RadID": r, "FindingID": 1, "Nodule": 1, "Volume": 300.0} for r in (1, 2)])
+    res = {}
+    for name, deg, morg in [("identity", 0.0, ORIGIN), ("oblique3", 3.0, ORIGIN), ("mismatch", 0.0, (ORIGIN[0], ORIGIN[1] + 2.0, ORIGIN[2]))]:
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d); (d / "images").mkdir(); (d / "masks").mkdir()
+            _write_mhd(d / "ct.mhd", ct, sp, oblique_deg=deg)
+            _write_mhd(d / "r1.mhd", m1.astype(np.uint8), sp, dtype=np.uint8, oblique_deg=deg)
+            _write_mhd(d / "r2.mhd", m2.astype(np.uint8), sp, dtype=np.uint8, oblique_deg=deg, origin=morg)
+            wx, wy, wz = _world(np.argwhere(m1 | m2).mean(0), (Z, Y, X), sp, False, deg)
+            nod = pd.DataFrame([{"FindingID": 1, "RadID": "1,2", "RadFindingID": "1,1", "AgrLevel": 2, "diam_eq_mm": 8.3,
+                                 "x": wx, "y": wy, "z": wz}])
+            rows, notes, info = n07["process_lndb_scan"](9, str(d / "ct.mhd"), nod, {1: str(d / "r1.mhd"), 2: str(d / "r2.mhd")},
+                                                         per_rad, str(d))
+            crops = [(np.load(d / r["image_path"])["img"], np.load(d / r["mask_path"])["mask"]) for r in rows]
+            res[name] = (rows, notes, info, crops)
+    (ri, _, ii, ci), (ro, _, io, co) = res["identity"][:4], res["oblique3"][:4]
+    assert len(ri) == len(ro) > 0 and not ii["oblique"] and io["oblique"] and abs(io["max_angle_deg"] - 3.0) < 1e-6
+    for a, b in zip(ci, co): assert np.array_equal(a[0], b[0]) and np.array_equal(a[1], b[1])
+    strip = lambda rows: [{k: v for k, v in r.items() if k not in ("oblique", "max_dir_angle_deg", "gt_centroid_offset_vox")} for r in rows]
+    assert strip(ri) == strip(ro)
+    assert max(r["gt_centroid_offset_vox"] for r in ri + ro) < 1.0, [r["gt_centroid_offset_vox"] for r in ri + ro]
+    rm, nm, im_, _ = res["mismatch"]
+    assert rm == [] and im_["rejected"] and nm[0].startswith("REJECTED")
+    print(f"oblique unit OK: identity vs 3-degree direction -> {len(ri)} identical crops; GT centroid via "
+          "TransformPhysicalPointToIndex within 1 voxel; mask-grid mismatch -> scan rejected")
 
 
 def merge_check(per_rad, gt):
@@ -279,6 +339,7 @@ def expected_crops(truth, gt, per_rad, chars):
     mal = {(int(r.LNDbID), int(r.RadID), int(r.FindingID)): r.malignancy for r in chars.itertuples()}
     ph = 4 * math.pi * 1.5 ** 3 / 3
     for lnd, t in truth.items():
+        if lnd == 7: continue                                          # rejected: mask grid differs from CT grid
         v = np.transpose(t["ct"], (1, 2, 0)); g = gt[(gt.LNDbID == lnd) & (gt.Nodule == 1)]
         for r in g.itertuples():
             if 2 * (r.Volume * 3 / (4 * math.pi)) ** (1 / 3) < 3: continue
@@ -331,6 +392,13 @@ def check_A(out, truth, gt, per_rad, chars):
         ps = pd.read_csv(out / f"per_sample_lndb_{rn}.csv")
         assert len(ps) == len(meta) and {"hd95_mm", "assd_mm", "dice", "iou", "hd95", "assd"} <= set(ps.columns)
         assert "NOT VALID" in ex["oracle_NOT_VALID"][m]["label"]
+    qa = ex["qa"]
+    assert qa["scans_rejected_grid_mismatch"] == 1 and list(qa["rejected_scans"]) == ["7"], qa["rejected_scans"]
+    assert qa["scans_oblique"] == 1 and abs(qa["oblique_max_angle_deg"]["6"] - 3.0) < 1e-6
+    assert set(meta.loc[meta.oblique, "scan_id"]) == {6} and 7 not in set(meta.scan_id)
+    assert meta.gt_centroid_offset_vox.max() < 2.0, meta.gt_centroid_offset_vox.describe()
+    assert "oblique" in ex["results"]["full"]["lndb_by_direction"] and ex["results"]["full"]["lndb_by_direction"]["oblique"]["n_slices"] > 0
+    st = pd.read_csv(out / "tables" / "t_ext2_lndb_strata.csv"); assert {"axis-aligned", "oblique"} <= set(st.Level)
     # mm metrics consistent with pixels for isotropic spacing
     ps = pd.read_csv(out / f"per_sample_lndb_full_all_patient_s42.csv")
     fin = ps.hd95 < 90
@@ -347,7 +415,7 @@ T05_DATA = None
 
 def run_case(case, lidc, url, out, work, ckpt_dir=None):
     import torch; torch.set_num_threads(2)
-    skip = case in ("B", "C", "nogt")
+    skip = case in ("B", "C", "nogt", "tamper")
     ns = run07(dict(MODELS=MODELS, DATA_DIR=lidc, OUT_DIR=out, EPOCHS=1, BATCH_SIZE=4, NUM_WORKERS=0, LAT_WARMUP=1, LAT_REPS=2,
                     N_BOOT=1000, SKIP_TRAINING=skip, CKPT_DIR=ckpt_dir, LNDB_API_URL=url, LNDB_WORK=work))
     def weights_hash(path):      # hash of the tensors only (the file also stores cfg, which contains OUT_DIR)
@@ -355,6 +423,7 @@ def run_case(case, lidc, url, out, work, ckpt_dir=None):
         for k in sorted(sd): h.update(k.encode()); h.update(sd[k].cpu().numpy().tobytes())
         return h.hexdigest()
     return {"frozen": {m: {"md5": weights_hash(F["ckpt"]), "th": F["threshold"]} for m, F in ns["FROZEN"].items()},
+            "md5_check": {m: F["md5_check"] for m, F in ns["FROZEN"].items()},
             "lndb_dice": {m: list(map(float, ns["EXT"][m]["per_sample"]["dice"])) for m in ns["EXT"]},
             "n_lndb": len(ns["LNDB_META"])}
 
@@ -407,6 +476,17 @@ def main():
         rB, _ = fB.result(), fN.result()
     assert {m: v["th"] for m, v in rB["frozen"].items()} == {m: v["th"] for m, v in rA["frozen"].items()}
     assert {m: v["md5"] for m, v in rB["frozen"].items()} == {m: v["md5"] for m, v in rA["frozen"].items()}
+    assert all(v.startswith("matches") for v in rB["md5_check"].values()), rB["md5_check"]
+    # tampered checkpoint in CKPT_DIR -> md5 differs from the previous frozen_models.json -> the run must refuse
+    T = root / "tamper_ckpt"; shutil.copytree(root / "A", T, ignore=shutil.ignore_patterns("lndb64", "figures", "tables"))
+    import torch
+    ck = torch.load(T / "best_unet_all_patient_s42.pt", weights_only=False); k0 = next(iter(ck["model"]))
+    ck["model"][k0] = ck["model"][k0] + 1e-3; torch.save(ck, T / "best_unet_all_patient_s42.pt")
+    try:
+        spawn("tamper", url, root / "T", root / "workT", T); raise AssertionError("tampered checkpoint was accepted")
+    except RuntimeError as e:
+        assert "md5" in str(e) and "refusing to evaluate" in str(e), str(e)[-800:]
+    print("tamper OK: a checkpoint whose md5 differs from the previous frozen_models.json is refused")
     for m in MODELS: assert np.allclose(rB["lndb_dice"][m], rA["lndb_dice"][m], atol=1e-12), m
     print("B OK: SKIP_TRAINING with CKPT_DIR reproduces A's thresholds and LNDb per-slice Dice exactly")
     mA = pd.read_csv(root / "A" / "lndb64" / "meta.csv"); mN = pd.read_csv(root / "N" / "lndb64" / "meta.csv")
