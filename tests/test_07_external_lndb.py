@@ -52,7 +52,7 @@ def make_mock_lndb(root, seed=0, scramble=False, with_gt=True):
     rng = np.random.default_rng(seed)
     root = Path(root); raw = root / "raw"; files = root / "files"
     for d in [raw / "ct", raw / "ct_test", raw / "masks", files]: d.mkdir(parents=True, exist_ok=True)
-    per_rad, gt, alln, acq, cts, truth = [], [], [], [], [], {}
+    per_rad, gt, alln, acq, cts, truth, chars = [], [], [], [], [], {}, []
     for lnd in range(1, 9):
         Z, Y, X = 26, 96, 96
         sp = (float(rng.choice([0.62, 0.7, 0.78])), 0.0, float(rng.choice([1.0, 1.25])))
@@ -79,7 +79,10 @@ def make_mock_lndb(root, seed=0, scramble=False, with_gt=True):
                 m = _ellipsoid((Z, Y, X), tuple(np.add(c, jit)), rad_r if kind != "small" else (0.6, 0.8, 0.8))
                 fid = next_f[rr]; next_f[rr] += 1
                 masks[rr][m & (masks[rr] == 0)] = fid
-                vol_mm3 = float(m.sum() * sp[0] * sp[1] * sp[2])
+                # LNDb: centroid-only (< 3 mm) findings carry the volume of a 3-mm sphere and a tiny mask
+                vol_mm3 = 4 * math.pi * 1.5 ** 3 / 3 if kind == "small" else float(m.sum() * sp[0] * sp[1] * sp[2])
+                chars.append({"LNDbID": float(lnd), "RadID": float(rr), "FindingID": float(fid), "malignancy": float(rng.integers(1, 6)),
+                              "sphericity": 3.0})
                 zc, yc, xc = np.argwhere(m).mean(0)
                 per_rad.append({"LNDbID": lnd, "RadID": rr, "FindingID": fid, "x": xc * sp[0] - 100, "y": yc * sp[1] - 120,
                                 "z": zc * sp[2] - 200, "Nodule": 1, "Volume": vol_mm3, "Text": 4})
@@ -124,9 +127,10 @@ def make_mock_lndb(root, seed=0, scramble=False, with_gt=True):
         if with_gt: z.writestr("trainNodules_gt.csv", pd.DataFrame(gt).to_csv(index=False))
         z.writestr("trainCTs.csv", pd.DataFrame(cts).to_csv(index=False))
     pd.DataFrame(alln).to_csv(files / "allNods.csv", index=False)
+    pd.DataFrame(chars).to_csv(files / "chars_trainNodules.csv", index=False)
     pd.DataFrame(acq).to_csv(files / "LNDbAcqParams.csv", index=False)
     (files / "help.txt").write_text("mock LNDb record for tests\n")
-    return files, truth, pd.DataFrame(gt), pd.DataFrame(per_rad)
+    return files, truth, pd.DataFrame(gt), pd.DataFrame(per_rad), pd.DataFrame(chars)
 
 
 # ================================================================================================ mock Zenodo
@@ -185,7 +189,7 @@ def ns_with_07_crop_functions():
     from scipy import ndimage
     cell = next(c for c in code_cells(NB07) if "def crops_from_consensus" in c)
     ns = {"np": np, "pd": pd, "os": os, "re": __import__("re"), "math": math, "sitk": sitk, "ndimage": ndimage,
-          "MALIG": {}, "THICK": {}, "__name__": "x"}
+          "MALIG": {}, "RAD_MALIG": {}, "THICK": {}, "PLACEHOLDER_VOL": 4 * math.pi * 1.5 ** 3 / 3, "__name__": "x"}
     exec(cell, ns); return ns
 
 
@@ -267,23 +271,28 @@ def merge_check(per_rad, gt):
     print("merge OK: official LNDb merge rule reproduces the merged GT of the mock")
 
 
-def expected_crops(truth, gt, per_rad):
-    """Reference: 01's process_scan on the canonical volume with the segmenting readers' masks."""
+def expected_crops(truth, gt, per_rad, chars):
+    """Reference: 01's process_scan on the canonical volume with the segmenting readers' masks
+    (readers with LNDb's < 3 mm placeholder volume do not count as segmentations)."""
     n01 = ns_with_01_process_scan(); cfg = config_01(); out = {}
+    vol = {(r.LNDbID, r.RadID, r.FindingID): r.Volume for r in per_rad.itertuples()}
+    mal = {(int(r.LNDbID), int(r.RadID), int(r.FindingID)): r.malignancy for r in chars.itertuples()}
+    ph = 4 * math.pi * 1.5 ** 3 / 3
     for lnd, t in truth.items():
-        vol = np.transpose(t["ct"], (1, 2, 0)); g = gt[(gt.LNDbID == lnd) & (gt.Nodule == 1)]
+        v = np.transpose(t["ct"], (1, 2, 0)); g = gt[(gt.LNDbID == lnd) & (gt.Nodule == 1)]
         for r in g.itertuples():
             if 2 * (r.Volume * 3 / (4 * math.pi)) ** (1 / 3) < 3: continue
             anns = []
             for rad, rf in zip(map(int, r.RadID.split(",")), map(int, r.RadFindingID.split(","))):
+                if np.isclose(vol[(lnd, rad, rf)], ph, rtol=1e-4): continue
                 m = np.transpose(t["masks"][rad] == rf, (1, 2, 0))
-                if m.any(): anns.append(_Ann(m))
+                if m.any(): anns.append(_Ann(m, mal[(lnd, rad, rf)]))
             if anns:
-                out[(lnd, r.FindingID)] = (len(anns), n01["process_scan"](_Scan(vol, [anns]), dict(cfg))[0])
+                out[(lnd, r.FindingID)] = (len(anns), n01["process_scan"](_Scan(v, [anns]), dict(cfg))[0])
     return out
 
 
-def check_A(out, truth, gt, per_rad):
+def check_A(out, truth, gt, per_rad, chars):
     out = Path(out)
     for m in MODELS:
         rn = f"{m}_all_patient_s42"
@@ -299,7 +308,7 @@ def check_A(out, truth, gt, per_rad):
     assert list(meta.columns[:len(lidc_cols)]) == lidc_cols, meta.columns
     for c in ["spacing_x", "spacing_y", "spacing_z", "slice_thickness"]: assert c in meta.columns and meta[c].notna().all(), c
     assert set(meta.patient_id) <= {f"LNDb-{i:04d}" for i in range(1, 9)} and 100 not in set(meta.scan_id)   # testdata ignored
-    exp = expected_crops(truth, gt, per_rad)
+    exp = expected_crops(truth, gt, per_rad, chars)
     got_keys = set(zip(meta.scan_id, meta.nodule_idx))
     exp_keys = {k for k, (_, crops) in exp.items() if crops}
     assert got_keys == exp_keys, (sorted(got_keys ^ exp_keys))
@@ -309,6 +318,7 @@ def check_A(out, truth, gt, per_rad):
         assert len(rows) == len(crops), (lnd, fid, len(rows), len(crops))
         for r, c in zip(rows.itertuples(), crops):
             assert r.slice_z == c["slice_z"] and r.n_readers == nr and r.mask_area == c["mask_area"]
+            assert r.malignancy == c["malignancy"], (lnd, fid, r.malignancy, c["malignancy"])   # 01: int(median) of readers
             with np.load(out / "lndb64" / r.image_path) as z: img = z[z.files[0]]
             with np.load(out / "lndb64" / r.mask_path) as z: msk = z[z.files[0]]
             assert np.array_equal(img, c["img"]) and np.array_equal(msk, c["mask"]); n_cmp += 1
@@ -364,7 +374,7 @@ def main():
     root.mkdir(parents=True)
     unit_checks()
     lidc = T05.make_mock_dataset(root / "mock_lidc"); T05_DATA = Path(lidc)
-    files, truth, gt, per_rad = make_mock_lndb(root / "lndb_normal")
+    files, truth, gt, per_rad, chars = make_mock_lndb(root / "lndb_normal")
     files_s, *_ = make_mock_lndb(root / "lndb_scrambled", scramble=True)
     files_ng, *_ = make_mock_lndb(root / "lndb_nogt", with_gt=False)
     merge_check(per_rad, gt)
@@ -384,7 +394,7 @@ def main():
         fA = ex.submit(spawn, "A", url, root / "A", root / "workA")
         fD = ex.submit(spawn, "D", url_s, root / "D", root / "workD")
         rA, rD = fA.result(), fD.result()
-    n_cmp = check_A(root / "A", truth, gt, per_rad)
+    n_cmp = check_A(root / "A", truth, gt, per_rad, chars)
     print(f"A OK: all outputs written; {n_cmp} LNDb crops identical to 01's process_scan; thresholds = LIDC-val thresholds")
     assert rD["frozen"] == rA["frozen"], (rA["frozen"], rD["frozen"])
     assert rD["lndb_dice"] != rA["lndb_dice"]                                    # the LNDb data really differed
@@ -400,7 +410,7 @@ def main():
     for m in MODELS: assert np.allclose(rB["lndb_dice"][m], rA["lndb_dice"][m], atol=1e-12), m
     print("B OK: SKIP_TRAINING with CKPT_DIR reproduces A's thresholds and LNDb per-slice Dice exactly")
     mA = pd.read_csv(root / "A" / "lndb64" / "meta.csv"); mN = pd.read_csv(root / "N" / "lndb64" / "meta.csv")
-    pd.testing.assert_frame_equal(mA.drop(columns=["malignancy"]), mN.drop(columns=["malignancy"]), check_exact=False, rtol=1e-9)
+    pd.testing.assert_frame_equal(mA, mN, check_exact=False, rtol=1e-9)
     print("nogt OK: without trainNodules_gt.csv the official merge rule gives the same lndb64/meta.csv")
 
     mark = len(log)
