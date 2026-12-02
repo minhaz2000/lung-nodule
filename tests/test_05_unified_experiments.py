@@ -84,6 +84,11 @@ def notebook_code_cells():
     return cells, i_cfg, i_agg
 
 
+def pub_start():
+    cells, _, _ = notebook_code_cells()
+    return next(i for i, c in enumerate(cells) if "PUB_DIRS" in c and "PUB_OUT" in c)
+
+
 def _patch_effnet(ns):
     import torchvision.models as tvm
     real = tvm.efficientnet_b0
@@ -112,7 +117,7 @@ def run_aggregate(agg_dirs, agg_out, pair_a, pair_b):
     ns = {"__name__": "__main__"}
     exec(compile(cells[i_agg], "<agg config>", "exec"), ns)
     ns.update(AGG_DIRS=agg_dirs, AGG_OUT=agg_out, PAIR_A=pair_a, PAIR_B=pair_b)
-    for i in range(i_agg + 1, len(cells)):
+    for i in range(i_agg + 1, pub_start()):
         exec(compile(cells[i], f"<agg cell {i}>", "exec"), ns)
     return ns
 
@@ -239,7 +244,7 @@ def one(model, subset, split, seed, data_dir, out_dir, workers):
     import torch
     torch.set_num_threads(1)
     os.makedirs(out_dir, exist_ok=True)
-    ns = run_notebook(dict(MODEL=model, SUBSET=subset, SPLIT=split, SEED=seed, DATA_DIR=data_dir, OUT_DIR=out_dir,
+    ns = run_notebook(dict(MODELS=None, MODEL=model, SUBSET=subset, SPLIT=split, SEED=seed, DATA_DIR=data_dir, OUT_DIR=out_dir,
                            EPOCHS=1, BATCH_SIZE=4, NUM_WORKERS=workers, LAT_WARMUP=2, LAT_REPS=5))
     assert ns["DEVICE"] == "cpu"
     res = check_run(ns, model, subset, split, seed, out_dir)

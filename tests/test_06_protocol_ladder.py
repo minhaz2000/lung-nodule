@@ -163,7 +163,7 @@ def one05(data, out):
     import torch
     torch.set_num_threads(1)
     os.makedirs(out, exist_ok=True)
-    ns = T05.run_notebook(dict(MODEL="full", SUBSET="all", SPLIT="patient", SEED=42, DATA_DIR=data, OUT_DIR=out,
+    ns = T05.run_notebook(dict(MODELS=None, MODEL="full", SUBSET="all", SPLIT="patient", SEED=42, DATA_DIR=data, OUT_DIR=out,
                                EPOCHS=1, BATCH_SIZE=4, NUM_WORKERS=0, LAT_WARMUP=1, LAT_REPS=2))
     return {"train_loss": ns["hist"]["train_loss"], "val_dice": ns["hist"]["val_dice"]}
 
