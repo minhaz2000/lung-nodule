@@ -1,0 +1,16 @@
+# Runs used the Kaggle Python 3.13 GPU image (notebook 01: Python 3.12), Tesla T4.
+# Only the PyTorch version is printed in the notebook outputs ("torch 2.11.0+cu130"); it is pinned here.
+# The other packages came pre-installed with that Kaggle image; their versions were not printed, so they
+# are listed without pins. pylidc and SimpleITK are pip-installed by notebooks 01 and 07 at run time.
+torch==2.11.0
+torchvision
+numpy
+pandas
+scipy
+matplotlib
+scikit-image
+pydicom
+pylidc
+medpy
+SimpleITK
+pytest
