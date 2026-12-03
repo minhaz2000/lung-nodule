@@ -1,0 +1,6 @@
+MODEL,SUBSET,SPLIT,n_seeds,seeds,slice_dice_all,slice_dice_r3,nodule_dice_all,nodule_dice_r3,hd95_all,assd_all,params_M,latency_ms
+backbone_only,all,patient,1,42,0.8819 ± n/a,0.9062 ± n/a,0.8934 ± n/a,0.9120 ± n/a,2.399 ± n/a,0.865 ± n/a,1.91 ± n/a,10.05 ± n/a
+full,all,patient,1,42,0.8754 ± n/a,0.9028 ± n/a,0.8919 ± n/a,0.9126 ± n/a,2.543 ± n/a,0.909 ± n/a,5.04 ± n/a,12.03 ± n/a
+mamba_only,all,patient,1,42,0.8773 ± n/a,0.9029 ± n/a,0.8920 ± n/a,0.9117 ± n/a,2.469 ± n/a,0.893 ± n/a,2.94 ± n/a,11.57 ± n/a
+unet,all,patient,1,42,0.8798 ± n/a,0.9052 ± n/a,0.8923 ± n/a,0.9151 ± n/a,2.434 ± n/a,0.866 ± n/a,7.76 ± n/a,3.49 ± n/a
+unet3plus,all,patient,1,42,0.8846 ± n/a,0.9069 ± n/a,0.8942 ± n/a,0.9144 ± n/a,2.306 ± n/a,0.829 ± n/a,6.75 ± n/a,8.96 ± n/a

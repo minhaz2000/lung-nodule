@@ -1,0 +1,10 @@
+split,level,tag,headline_metric,headline,fg_dice,fg_ci_lo,fg_ci_hi,bg_incl_dice,pix_acc,global_dice,n_slices,n_seeds,description
+nodule_random,L0,LEAKY,fg_dice,0.8685,0.8685,0.8446,0.8902,0.9305,0.9862,0.8721,1155,1,"val-tuned th + TTA + CC, best-on-val ckpt, all slices, fg Dice"
+nodule_random,L1,LEAKY+METRIC,bg_incl_dice,0.9305,0.8685,0.8446,0.8902,0.9305,0.9862,0.8721,1155,1,"L0 predictions, background-inclusive 2-class mean Dice"
+nodule_random,L2,LEAKY+METRIC,pix_acc,0.9862,0.8685,0.8446,0.8902,0.9305,0.9862,0.8721,1155,1,"L0 predictions, pixel accuracy"
+nodule_random,L3,LEAKY,fg_dice,0.8709,0.8709,0.8475,0.8922,0.9316,0.9860,0.8755,1155,1,threshold tuned on TEST
+nodule_random,L4,LEAKY,fg_dice,0.8709,0.8709,0.8475,0.8922,0.9316,0.9860,0.8755,1155,1,L3 + best-on-TEST checkpoint (threshold re-tuned on test)
+nodule_random,L5,LEAKY+SUBSET,fg_dice,0.9006,0.9006,0.8881,0.9112,0.9478,0.9908,0.9144,783,1,"L0 on n_readers in {3,4} only"
+nodule_random,L6,LEAKY+SUBSET,fg_dice,0.8953,0.8953,0.8850,0.9052,0.9453,0.9914,0.9042,216,1,L0 on the largest-area slice of each nodule
+nodule_random,L7,LEAKY+METRIC,global_dice,0.8721,0.8685,0.8446,0.8902,0.9305,0.9862,0.8721,1155,1,"L0 predictions, global (micro) Dice over all pixels"
+nodule_random,L8,LEAKY+COMBINED,fg_dice,0.9154,0.9154,0.9054,0.9245,0.9559,0.9934,0.9297,151,1,"L4 predictions on L5 & L6 (readers3, largest slice per nodule)"

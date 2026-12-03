@@ -1,0 +1,7 @@
+Test set,Variant,Dice,ΔDice vs full,Wilcoxon p,Holm p
+full,Full (ours),"0.875 [0.851, 0.894]",–,–,–
+full,w/o Transformer,"0.877 [0.855, 0.894]","0.002 [-0.001, 0.006]",0.148,0.148
+full,w/o Mamba+Transf.,"0.882 [0.863, 0.897]","0.007 [0.001, 0.013]",<0.001,<0.001
+readers3,Full (ours),"0.903 [0.888, 0.915]",–,–,–
+readers3,w/o Transformer,"0.903 [0.890, 0.914]","0.000 [-0.004, 0.005]",0.620,0.620
+readers3,w/o Mamba+Transf.,"0.906 [0.894, 0.917]","0.003 [-0.001, 0.010]",0.082,0.165

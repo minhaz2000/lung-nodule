@@ -1,0 +1,41 @@
+{
+  "A": "full_all_patient",
+  "B": "backbone_only_all_patient",
+  "runs_A": [
+    "full_all_patient_s42"
+  ],
+  "runs_B": [
+    "backbone_only_all_patient_s42"
+  ],
+  "n_A": 1169,
+  "n_B": 1169,
+  "n_matched": 1169,
+  "all": {
+    "n": 1169,
+    "n_patients": 108,
+    "mean_A": 0.8753664365236015,
+    "mean_B": 0.8818721194557645,
+    "mean_diff": -0.006505682932163052,
+    "median_diff": -0.0007944354212272575,
+    "diff_ci95_patient_cluster": [
+      -0.013456284811029421,
+      -0.0009604624408836909
+    ],
+    "wilcoxon_W": 277984.0,
+    "wilcoxon_p": 0.00015417846462296064
+  },
+  "readers3": {
+    "n": 768,
+    "n_patients": 90,
+    "mean_A": 0.9028188396384694,
+    "mean_B": 0.9062005483419794,
+    "mean_diff": -0.0033817087035097142,
+    "median_diff": -0.00017212829930252083,
+    "diff_ci95_patient_cluster": [
+      -0.009872559363575855,
+      0.0014670008876241094
+    ],
+    "wilcoxon_W": 125234.5,
+    "wilcoxon_p": 0.08227730022155395
+  }
+}

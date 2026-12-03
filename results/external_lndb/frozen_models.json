@@ -1,0 +1,42 @@
+{
+  "frozen_before_lndb": true,
+  "time": "2026-12-02 19:44:49",
+  "models": {
+    "backbone_only": {
+      "run_name": "backbone_only_all_patient_s42",
+      "ckpt": "/kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/best_backbone_only_all_patient_s42.pt",
+      "ckpt_md5": "d4d6e38042b8b81eafdc856903db680a",
+      "threshold": 0.825,
+      "threshold_source": "frozen_models.json of previous run (trained in this commit; tuned on LIDC validation)",
+      "lidc_per_sample": "/kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/per_sample_backbone_only_all_patient_s42.csv",
+      "md5_check": "matches /kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/frozen_models.json"
+    },
+    "unet3plus": {
+      "run_name": "unet3plus_all_patient_s42",
+      "ckpt": "/kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/best_unet3plus_all_patient_s42.pt",
+      "ckpt_md5": "1489ad2dc1c30aa4d96b9b8a852a7a8b",
+      "threshold": 0.925,
+      "threshold_source": "frozen_models.json of previous run (trained in this commit; tuned on LIDC validation)",
+      "lidc_per_sample": "/kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/per_sample_unet3plus_all_patient_s42.csv",
+      "md5_check": "matches /kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/frozen_models.json"
+    },
+    "unet": {
+      "run_name": "unet_all_patient_s42",
+      "ckpt": "/kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/best_unet_all_patient_s42.pt",
+      "ckpt_md5": "59d2656f23cfa156c42cc715d7ee8f97",
+      "threshold": 0.95,
+      "threshold_source": "frozen_models.json of previous run (trained in this commit; tuned on LIDC validation)",
+      "lidc_per_sample": "/kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/per_sample_unet_all_patient_s42.csv",
+      "md5_check": "matches /kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/frozen_models.json"
+    },
+    "full": {
+      "run_name": "full_all_patient_s42",
+      "ckpt": "/kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/best_full_all_patient_s42.pt",
+      "ckpt_md5": "230a976210914cf02cb1ce3d7c591ea4",
+      "threshold": 0.925,
+      "threshold_source": "frozen_models.json of previous run (trained in this commit; tuned on LIDC validation)",
+      "lidc_per_sample": "/kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/per_sample_full_all_patient_s42.csv",
+      "md5_check": "matches /kaggle/input/notebooks/mdresadchowdhury/external-lndb-s42/frozen_models.json"
+    }
+  }
+}

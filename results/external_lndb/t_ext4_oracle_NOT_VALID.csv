@@ -1,0 +1,5 @@
+Model,Frozen LIDC-val threshold,LNDb Dice (valid),ORACLE threshold (tuned on LNDb),ORACLE LNDb Dice — NOT VALID
+Full (ours),0.925,0.8145,0.250,0.8449
+w/o Mamba+Transf.,0.825,0.8249,0.300,0.8416
+UNet3+,0.925,0.8141,0.300,0.8503
+U-Net,0.950,0.8194,0.525,0.8479

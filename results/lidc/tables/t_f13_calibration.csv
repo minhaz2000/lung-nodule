@@ -1,0 +1,6 @@
+Model,ECE (10 bins),Pixel AP,Positive pixels,Pixels
+Full (ours),0.0096,0.9493,317018,4788224
+w/o Transformer,0.0103,0.9492,317018,4788224
+w/o Mamba+Transf.,0.0100,0.9536,317018,4788224
+U-Net,0.0127,0.9591,317018,4788224
+UNet3+,0.0120,0.9618,317018,4788224

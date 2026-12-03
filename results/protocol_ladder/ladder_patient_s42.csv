@@ -1,0 +1,10 @@
+split,level,tag,headline_metric,headline,fg_dice,fg_ci_lo,fg_ci_hi,bg_incl_dice,pix_acc,global_dice,n_slices,n_seeds,description
+patient,L0,VALID,fg_dice,0.8774,0.8774,0.8539,0.8950,0.9346,0.9855,0.8867,1169,1,"val-tuned th + TTA + CC, best-on-val ckpt, all slices, fg Dice"
+patient,L1,METRIC,bg_incl_dice,0.9346,0.8774,0.8539,0.8950,0.9346,0.9855,0.8867,1169,1,"L0 predictions, background-inclusive 2-class mean Dice"
+patient,L2,METRIC,pix_acc,0.9855,0.8774,0.8539,0.8950,0.9346,0.9855,0.8867,1169,1,"L0 predictions, pixel accuracy"
+patient,L3,LEAKY,fg_dice,0.8798,0.8798,0.8584,0.8958,0.9357,0.9856,0.8897,1169,1,threshold tuned on TEST
+patient,L4,LEAKY,fg_dice,0.8821,0.8821,0.8636,0.8968,0.9369,0.9856,0.8908,1169,1,L3 + best-on-TEST checkpoint (threshold re-tuned on test)
+patient,L5,SUBSET,fg_dice,0.9031,0.9031,0.8899,0.9142,0.9489,0.9905,0.9137,768,1,"L0 on n_readers in {3,4} only"
+patient,L6,SUBSET,fg_dice,0.8972,0.8972,0.8873,0.9074,0.9459,0.9905,0.9000,230,1,L0 on the largest-area slice of each nodule
+patient,L7,METRIC,global_dice,0.8867,0.8774,0.8539,0.8950,0.9346,0.9855,0.8867,1169,1,"L0 predictions, global (micro) Dice over all pixels"
+patient,L8,COMBINED,fg_dice,0.9214,0.9214,0.9135,0.9283,0.9588,0.9934,0.9308,155,1,"L4 predictions on L5 & L6 (readers3, largest slice per nodule)"

@@ -1,0 +1,6 @@
+MODEL,SUBSET,SPLIT,leaky,n_seeds,fg_dice (final),fg_dice raw,bg_incl_dice,ORACLE_NOT_VALID fg_dice
+backbone_only,all,patient,False,1,0.8819 ± n/a,0.8732 ± n/a,0.9368 ± n/a,0.8822 ± n/a
+full,all,patient,False,1,0.8754 ± n/a,0.8732 ± n/a,0.9334 ± n/a,0.8792 ± n/a
+mamba_only,all,patient,False,1,0.8773 ± n/a,0.8722 ± n/a,0.9345 ± n/a,0.8802 ± n/a
+unet,all,patient,False,1,0.8798 ± n/a,0.8670 ± n/a,0.9359 ± n/a,0.8826 ± n/a
+unet3plus,all,patient,False,1,0.8846 ± n/a,0.8721 ± n/a,0.9385 ± n/a,0.8865 ± n/a

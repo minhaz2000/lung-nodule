@@ -1,0 +1,5 @@
+notebook,run_name,val_threshold,dice_all,ci_lo_all,ci_hi_all,n_slices_all,n_patients_all,dice_readers3,ci_lo_readers3,ci_hi_readers3,n_slices_readers3,n_patients_readers3
+notebooks/02_hybrid_three_seeds/02_hybrid_s42.ipynb,full_all_patient_s42,0.875,0.8753,0.8512,0.8938,1169,108,0.9031,0.8884,0.9154,768,90
+notebooks/02_hybrid_three_seeds/02_hybrid_s43.ipynb,full_all_patient_s43,0.900,0.8715,0.8462,0.8918,1169,108,0.9022,0.8886,0.9142,768,90
+notebooks/02_hybrid_three_seeds/02_hybrid_s44.ipynb,full_all_patient_s44,0.850,0.8757,0.8526,0.8931,1169,108,0.9017,0.8874,0.9140,768,90
+notebooks/03_readers3_training.ipynb,full_readers3_patient_s42,0.900,0.8635,0.8335,0.8860,1169,108,0.8987,0.8826,0.9128,768,90
