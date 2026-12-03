@@ -107,17 +107,23 @@ training subset). Notebooks 06 differ from one another only in `SPLIT`.
 
 | Notebook | What it does | Thesis tables / figures |
 |---|---|---|
-| [`01_roi_preprocessing`](notebooks/01_roi_preprocessing.ipynb) | LIDC-IDRI → 64×64 consensus crops, patient-wise split | to confirm |
-| [`02_hybrid_three_seeds/`](notebooks/02_hybrid_three_seeds/) | Hybrid model, seeds 42/43/44, all + readers3 test sets | Tables 4.3–4.4 |
+| [`01_roi_preprocessing`](notebooks/01_roi_preprocessing.ipynb) | LIDC-IDRI → 64×64 consensus crops, patient-wise split | Table 3.1, Figure 3.2 |
+| [`02_hybrid_three_seeds/`](notebooks/02_hybrid_three_seeds/) | Hybrid model, seeds 42/43/44, all + readers3 test sets ([`hybrid_three_seeds.csv`](results/lidc/hybrid_three_seeds.csv)) | Table 4.3 |
+| [`02_hybrid_s42`](notebooks/02_hybrid_three_seeds/02_hybrid_s42.ipynb) | Effect of each inference step (threshold, TTA, largest component), seed 42 | Table 4.4 |
 | [`03_readers3_training`](notebooks/03_readers3_training.ipynb) | Hybrid trained only on nodules with 3–4 readers | Table 4.8 |
-| [`05_unified_ablation`](notebooks/05_unified_ablation.ipynb) | Ablation + U-Net/UNet3+ baselines, paired tests, efficiency, figures F1–F13 | Tables 4.5–4.7, 4.11, 4.12 (which of t1–t5 is which table: to confirm) |
+| [`05_unified_ablation`](notebooks/05_unified_ablation.ipynb) | Main results and ablation ([`t1_main_results`](results/lidc/tables/t1_main_results.csv) + [`t2_ablation`](results/lidc/tables/t2_ablation.csv)) | Table 4.5 |
+| | Statistical tests ([`t4_statistical_tests`](results/lidc/tables/t4_statistical_tests.csv)) | Table 4.6 |
+| | Stratified results ([`t3_stratified`](results/lidc/tables/t3_stratified.csv)) | Table 4.7 |
+| | Calibration and area agreement ([`t_f13_calibration`](results/lidc/tables/t_f13_calibration.csv) + [`t_f8_area_agreement`](results/lidc/tables/t_f8_area_agreement.csv)) | Table 4.11 |
+| | Efficiency ([`t5_efficiency`](results/lidc/tables/t5_efficiency.csv)) | Table 4.12 |
 | [`06_protocol_ladder/`](notebooks/06_protocol_ladder/) | Ladder levels L0–L8 under patient, nodule-random and slice-random splits | Tables 4.9–4.10 |
 | [`07a_external_lndb_training`](notebooks/07_external_lndb/07a_external_lndb_training.ipynb) | Trains the four checkpoints used on LNDb (LNDb section superseded) | — (checkpoints only) |
-| [`07b_external_lndb_final`](notebooks/07_external_lndb/07b_external_lndb_final.ipynb) | Frozen evaluation on LNDb, strata, paired tests | Tables 4.13–4.15; Figures 4.17–4.18 (FX1–FX4; exact pairing to confirm) |
+| [`07b_external_lndb_final`](notebooks/07_external_lndb/07b_external_lndb_final.ipynb) | Frozen evaluation on LNDb, strata, paired tests ([`t_ext1`](results/external_lndb/t_ext1_lidc_vs_lndb.csv)–[`t_ext3`](results/external_lndb/t_ext3_lndb_paired.csv)) | Tables 4.13–4.15 |
+| | [`FX1`](figures/external_lndb/FX1_dice_lidc_vs_lndb.png) Dice on LIDC-IDRI vs LNDb; [`FX2`](figures/external_lndb/FX2_lndb_dice_by_readers.png) LNDb Dice by number of readers | Figure 4.17; Figure 4.18 |
+| | [`FX3`](figures/external_lndb/FX3_lndb_qualitative.png) qualitative examples; [`FX4`](figures/external_lndb/FX4_lndb_failures.png) failure cases | supplementary (not in the thesis) |
 
 The content of each row was confirmed against the stored notebook outputs (run names, test-set sizes,
-printed result tables). Thesis numbering itself is taken from the thesis draft; rows marked "to confirm"
-could not be matched from the notebooks alone.
+printed result tables); the thesis numbering follows the thesis draft.
 
 ---
 
@@ -174,6 +180,9 @@ Internet on for notebook 07, notebook order 01 → 05 → 06 → 07, the meaning
 `SKIP_TRAINING=True` about 2.3 h).
 
 GPU training is not bit-wise deterministic: re-runs agree within about ±0.002 Dice, not exactly.
+
+The configuration cells contain the Kaggle input paths of the original runs (for example `CKPT_DIR` in
+notebook 07b); change them to your own Kaggle input paths before running.
 
 The CPU tests in [`tests/`](tests/) run every notebook end-to-end on small synthetic data
 (see [`docs/reproduce.md`](docs/reproduce.md#cpu-tests)).
