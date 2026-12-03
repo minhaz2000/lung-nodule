@@ -1,5 +1,33 @@
+# test scratch folders
 tests/_work/
-__pycache__/
 tests/_work06/
 tests/_work05mm/
 tests/_work07/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+
+# model weights and probability maps (attached to a GitHub release, never committed)
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+
+# Kaggle output folders and data
+__results___files/
+roi_dataset64/
+lndb64/
+done/
+
+# medical image data (LIDC-IDRI / LNDb are not redistributed)
+*.mhd
+*.raw
+*.rar
+*.dcm
+
+# credentials
+kaggle.json
+.env
+*.key
