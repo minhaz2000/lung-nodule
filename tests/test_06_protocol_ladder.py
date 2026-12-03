@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 import test_05_unified_experiments as T05          # noqa: E402  (mock generator + 05 runner)
 
-NB06 = ROOT / "06_protocol_ladder.ipynb"
+NB06 = ROOT / "notebooks" / "06_protocol_ladder" / "06_ladder_patient.ipynb"
 SPLITS = ["patient", "nodule_random", "slice_random", "aug_before_split"]
 LEVELS = [f"L{i}" for i in range(9)]
 

@@ -26,8 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 import test_05_unified_experiments as T05          # noqa: E402
 
-NB07 = ROOT / "07_external_lndb.ipynb"
-NB01 = ROOT / "01_roi_preprocessing.ipynb"
+NB07 = ROOT / "notebooks" / "07_external_lndb" / "07b_external_lndb_final.ipynb"
+NB01 = ROOT / "notebooks" / "01_roi_preprocessing.ipynb"
 MODELS = ["backbone_only", "unet3plus", "unet", "full"]
 
 

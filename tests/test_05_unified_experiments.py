@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-NB_PATH = ROOT / "05_unified_experiments.ipynb"
+NB_PATH = ROOT / "notebooks" / "05_unified_ablation.ipynb"
 MODELS = ["full", "mamba_only", "backbone_only", "full_scratch", "unet", "unet3plus"]
 SUBSETS = ["all", "readers3"]
 SPLITS = ["patient", "slice_random", "aug_before_split"]
