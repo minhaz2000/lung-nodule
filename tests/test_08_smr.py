@@ -16,8 +16,12 @@ Checks
   splits   scan-wise split: no series_uid / index / scan in two sets, every image used; split JSON written; released
            sampler overlap counts == counts computed independently here.
   metrics  dice_soft / dice_hard05 / iou_* / 05's fast_dice on hand-made masks: perfect -> 1, disjoint -> ~0.
+  flips    TTA un-flipping on an asymmetric mask: every mapped-back view == input (identity model), a view that is not
+           mapped back != input; a deliberately wrong un-flip is caught by the notebook's own check; the flip
+           diagnostic's TTA row == the val_th+tta column and its plain view == the val_th column.
   run      A1 + A2 for 1 epoch: summaries, per-image CSVs (columns, flags), logs, checkpoints, FS1 written.
   skip     SKIP_TRAINING=True + CKPT_DIR: identical per-image results.
+  reeval   REEVAL_A1=True: A1 re-evaluated from the saved checkpoint, compared with the previous per-image CSV (all same).
   resume   1 epoch + RESUME to 2 epochs == 2 epochs in one go (same losses), sessions == 2.
   budget   a tiny TIME_BUDGET_HOURS stops training cleanly after epoch 1 with a resume file and no summary.
   timing   CPU seconds per training epoch (tiny subset) and per batch of 16 (fwd + bwd) for the GPU estimate.
@@ -184,6 +188,45 @@ def check_metrics(ns):
     print("  metrics: perfect -> 1, disjoint -> ~0 (soft, hard05, IoU, fast_dice, batch metrics) - OK")
 
 
+def check_flips(ns):
+    import torch
+    # asymmetric (L-shaped, off-centre) mask; an identity "model" must come back unchanged from every view and from TTA
+    m = torch.zeros(3, 1, SIZE, SIZE); m[:, :, 20:70, 10:22] = 1; m[:, :, 58:70, 10:60] = 1; m[2, :, 100:110, 90:120] = 1
+    assert not torch.equal(m, m.flip(-1)) and not torch.equal(m, m.flip(-2)) and not torch.equal(m, m.flip((-1, -2)))
+    x = (2 * m - 1) * 10; ident = lambda z: z
+    for v in ns["FLIPS"]:
+        assert torch.equal(ns["view_probs"](ident, x, v), torch.sigmoid(x)), v
+    assert torch.allclose(ns["tta_probs"](ident, x, True), torch.sigmoid(x), atol=1e-7)
+    P = ns["predict_indices"](ident, lambda ix: x[ix], [0, 1, 2], tta=True, batch_size=2)
+    assert np.allclose(P, torch.sigmoid(x).numpy()[:, 0], atol=1e-7)
+    # a broken un-flip (output flipped back on the other axis) must be caught by the notebook's check
+    good = ns["view_probs"]
+    def bad(logits_fn, x, view, map_back=True):
+        d = ns["FLIPS"][view]; p = torch.sigmoid(logits_fn(ns["_flip"](x, d)).float())
+        wrong = {(): (), (-1,): (-2,), (-2,): (-1,), (-1, -2): (-1, -2)}[d]
+        return ns["_flip"](p, wrong) if map_back else p
+    ns["view_probs"] = bad
+    try:
+        ns["check_flip_roundtrip"](); raise RuntimeError("a wrong un-flip was not detected")
+    except AssertionError:
+        pass
+    finally:
+        ns["view_probs"] = good
+    print("  flips: asymmetric-mask round trip exact for every view and TTA; broken un-flip detected - OK")
+
+
+def check_diag(out, run, prefix):
+    d = pd.read_csv(Path(out) / f"flip_diagnostic_{prefix}_{run}.csv")
+    ps = pd.read_csv(Path(out) / f"per_image_{prefix}_{run}.csv")
+    assert d["view"].tolist() == ["none", "hflip", "vflip", "hvflip", "hflip", "vflip", "hvflip", "TTA mean of 4 views"]
+    assert d["mapped_back"].tolist() == [True] * 4 + [False] * 3 + [True]
+    tta = d[d.view == "TTA mean of 4 views"].iloc[0]; none = d[(d.view == "none")].iloc[0]
+    assert abs(tta["dice@val_th"] - ps["dice_strict_val_th_tta"].mean()) < 1e-6
+    assert abs(none["dice@val_th"] - ps["dice_strict_val_th"].mean()) < 1e-3
+    S = json.load(open(Path(out) / f"summary_{prefix}_{run}.json"))
+    assert len(S["flip_diagnostic"]["rows"]) == 8 and S["flip_diagnostic"]["max_abs_diff_batch_vs_batch1"] < 1e-4
+
+
 def check_outputs(out, runs, prefix, ns):
     out = Path(out)
     for r in runs:
@@ -208,7 +251,13 @@ def check_outputs(out, runs, prefix, ns):
         if S["protocol"] == "scanwise":
             assert S["same_index_split"] is None and not ps["in_train_same_index"].any() and not ps["in_train_same_scan"].any()
         else:
-            assert S["same_index_split"]["in_train_same_index"]["also_in_train"]["n"] == int(ps["in_train_same_index"].sum())
+            L = S["same_index_split"]
+            assert L["in_train_same_index"]["also_in_train"]["n"] == int(ps["in_train_same_index"].sum())
+            assert L["strict_row_used"] == "val_th"
+            sub = ps[ps["in_train_same_index"]]
+            assert abs(L["in_train_same_index"]["also_in_train"]["dice_strict_val_th"]["mean"] - sub["dice_strict_val_th"].mean()) < 1e-9
+            assert "dice_strict_val_th_tta_cc" not in L["in_train_same_index"]["also_in_train"]
+        check_diag(out, r, prefix)
     print(f"  outputs {prefix} {runs}: summaries, per-image CSVs (columns, flags, keys), CI blocks - OK")
 
 
@@ -250,7 +299,7 @@ def main():
     print("\n[run] A1 + A2, 1 epoch, splits truncated to 16 images")
     ns, dt = run_08_main(WORK, pkl, sdir, truth)
     out = WORK / "out_main"
-    check_data(ns, data); check_splits(ns, out, idx, truth); check_metrics(ns)
+    check_data(ns, data); check_splits(ns, out, idx, truth); check_metrics(ns); check_flips(ns)
     check_outputs(out, ["A1", "A2"], "smr", ns)
     for f in ["log_smr_A1.csv", "log_smr_A2.csv", "best_smr_A1.pt", "best_smr_A2.pt", "resume_smr_A1.pt",
               "resume_smr_A2.pt", "FS1_smr_protocol.png", "smr_commit.txt", "splits_scanwise_seed42.json",
@@ -268,6 +317,14 @@ def main():
         a = pd.read_csv(out / f"per_image_smr_{r}.csv"); b = pd.read_csv(WORK / "out_skip" / f"per_image_smr_{r}.csv")
         pd.testing.assert_frame_equal(a, b, check_exact=False, atol=1e-6)
     print("  identical per-image results - OK")
+
+    print("\n[reeval] REEVAL_A1=True, REEVAL_DIR = the run above")
+    ns_e = run_nb(NB08, base_overrides(WORK / "out_reeval", pkl, sdir, truth, REEVAL_A1=True, REEVAL_DIR=str(out)), quiet=True)
+    assert ns_e["RUNS"] == ["A1"] and ns_e["SKIP_TRAINING"] and list(ns_e["SUMMARIES"]) == ["A1"]
+    cmp_ = pd.read_csv(WORK / "out_reeval" / "reeval_vs_previous_smr_A1.csv")
+    assert len(cmp_) == 8 and (cmp_["status"] == "same").all(), cmp_
+    assert not (WORK / "out_reeval" / "log_smr_A1.csv").exists()          # nothing was trained
+    print("  A1 re-evaluated from the checkpoint; all 8 Dice/IoU columns equal the previous CSV - OK")
 
     print("\n[resume] 1 epoch, then RESUME=True to 2 epochs  vs  2 epochs in one go (A1)")
     r1 = WORK / "out_resume"; shutil.copytree(out, r1)
