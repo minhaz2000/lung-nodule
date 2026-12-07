@@ -3,6 +3,8 @@ tests/_work/
 tests/_work06/
 tests/_work05mm/
 tests/_work07/
+tests/_work08/
+tests/_work09/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
@@ -16,6 +18,9 @@ __pycache__/
 *.npz
 
 # Kaggle output folders and data
+data_lidc.pickle
+*.pickle
+smr/
 __results___files/
 roi_dataset64/
 lndb64/

@@ -13,7 +13,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 SCRIPTS = ["test_05_unified_experiments.py", "test_05_multimodel_pub.py", "test_06_protocol_ladder.py",
-           "test_07_external_lndb.py"]
+           "test_07_external_lndb.py", "test_08_smr.py", "test_09_final_on_smr.py"]
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
