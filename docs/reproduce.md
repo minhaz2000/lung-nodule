@@ -66,6 +66,7 @@ The model checkpoints are not stored in git; they will be attached to a GitHub r
 | 05 | [`results/lidc/`](../results/lidc/), [`figures/lidc/`](../figures/lidc/) |
 | 06 | [`results/protocol_ladder/`](../results/protocol_ladder/) (extracted from the stored outputs) |
 | 07b | [`results/external_lndb/`](../results/external_lndb/), [`figures/external_lndb/`](../figures/external_lndb/) |
+| 08, 09 | not yet run; outputs `summary_smr_A*.json`, `summary_final_B*.json`, `per_image_*.csv`, `t_smr_2x2.csv`, `FS1`/`FS2` |
 
 Regenerate the extracted tables and check the README against the result files with:
 
@@ -101,3 +102,16 @@ or one script directly, for example:
 ```bash
 python tests/test_07_external_lndb.py --jobs 2
 ```
+
+## SMR-UNet 2×2 (notebooks 08 and 09)
+
+1. Notebook [`08_smr_unet_2x2`](../notebooks/08_smr_reproduction/08_smr_unet_2x2.ipynb): GPU T4, Internet ON, the
+   Kaggle dataset containing `data_lidc.pickle` as input. It clones SMR-UNet, trains A1 and A2 (up to 100 epochs each,
+   early stopping 50) and writes a resumable checkpoint every epoch. If the printed ETA exceeds `TIME_BUDGET_HOURS`
+   (11 h), training stops cleanly; commit again with `RESUME=True` and the previous version's output attached as input.
+2. Notebook [`09_final_model_on_smr_data`](../notebooks/08_smr_reproduction/09_final_model_on_smr_data.ipynb): same
+   inputs plus notebook 08's output (for `splits_scanwise_seed42.json` and the A summaries); trains B1 and B2 with
+   notebook 05's recipe and writes `t_smr_2x2.csv` and `FS2_2x2.png` once all four summaries are found.
+
+CPU tests: `python tests/test_08_smr.py` and `python tests/test_09_final_on_smr.py` (they clone SMR-UNet into
+`tests/_work08/smr`, or use the clone given in `SMR_CLONE`).

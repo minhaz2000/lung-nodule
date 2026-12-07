@@ -103,6 +103,32 @@ training subset). Notebooks 06 differ from one another only in `SPLIT`.
 
 ---
 
+## SMR-UNet reproduction (2×2)
+
+A published method, SMR-UNet (J. Hou et al., "Lung Nodule Segmentation Algorithm With SMR-UNet", *IEEE Access* 11,
+2023, doi:10.1109/ACCESS.2023.3264789; reported Dice 0.9187), released its code and its train/validation/test samplers
+([Yancccccc/SMR-UNet](https://github.com/Yancccccc/SMR-UNet)). The 2×2 experiment trains {SMR-UNet, our final model}
+on its data under {its released split, a strict scan-wise split} and reports each run both their way and our way:
+
+| Run | Model | Split | Notebook |
+|---|---|---|---|
+| A1 | SMR-UNet (their code, unchanged) | their released samplers | [`08_smr_unet_2x2`](notebooks/08_smr_reproduction/08_smr_unet_2x2.ipynb) |
+| A2 | SMR-UNet | scan-wise 70/15/15 of the 875 `series_uid`, seed 42 | [`08_smr_unet_2x2`](notebooks/08_smr_reproduction/08_smr_unet_2x2.ipynb) |
+| B1 | final model (w/o Mamba + Transformer) | their released samplers | [`09_final_model_on_smr_data`](notebooks/08_smr_reproduction/09_final_model_on_smr_data.ipynb) |
+| B2 | final model | scan-wise 70/15/15, seed 42 | [`09_final_model_on_smr_data`](notebooks/08_smr_reproduction/09_final_model_on_smr_data.ipynb) |
+
+Data: the Probabilistic-U-Net LIDC pickle `data_lidc.pickle` used by SMR-UNet (15,096 images of 128×128, 4 reader
+masks each, label = union of the 4 masks). Verified overlaps of the released samplers (asserted by the notebooks):
+sizes 9,057 / 3,019 / 3,020; 1,817 of the 3,020 test indices are also train indices; 3,018 test images come from
+scans that also appear in train; 3,608 images are in no set (computed from the sampler files alone: 1,791 validation
+indices are also train indices, none are test indices). SMR-UNet's `metrics.py` is missing from its repository, so
+its Dice is reconstructed (`dice_soft` on probabilities, `dice_hard05` at 0.5); the only training deviation is mixed
+precision. A `series_uid` is a scan, not a patient (LIDC-IDRI has 1,018 scans from 1,010 patients).
+
+Results: **pending** (the notebooks have not been run on Kaggle yet).
+
+---
+
 ## Notebook ↔ thesis map
 
 | Notebook | What it does | Thesis tables / figures |
@@ -222,7 +248,7 @@ image at the time of the runs.
 ## Repository layout
 
 ```
-notebooks/          executed Kaggle notebooks (01–07)
+notebooks/          executed Kaggle notebooks (01–07); 08_smr_reproduction/ (08, 09: not yet run)
 results/lidc/       notebook 05 summaries, per-slice CSVs, tables; three-seed table (02/03)
 results/protocol_ladder/   ladder tables extracted from notebooks 06
 results/external_lndb/     notebook 07b summary, frozen-model record, tables, per-slice CSVs
